@@ -1,0 +1,96 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Overwrite existing release
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: docker
+          load: true
+          tags: radpro-builder:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: actions/cache@v4
+        with:
+          path: .cache/platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('radpro/tools/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-
+
+      - name: Apply patches
+        run: |
+          shopt -s nullglob
+          for device_dir in patches/*/; do
+            device=$(basename "$device_dir")
+            for patch in "patches/${device}"/*.patch; do
+              echo "Applying $patch"
+              git -C radpro apply "../${patch}"
+            done
+          done
+
+      - name: Build, sign, package
+        run: |
+          mkdir -p .cache/platformio
+          # --user prevents Docker from writing root-owned files into the workspace
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -v "$GITHUB_WORKSPACE/.cache/platformio:/data/.platformio" \
+            radpro-builder:ci \
+            bash /workspace/scripts/build-inner.sh
+
+      - name: Read firmware version
+        id: version
+        run: |
+          version=$(python3 -c "
+          import re
+          m = re.search(r'FIRMWARE_VERSION \"([^\"]+)\"', open('radpro/platform.io/src/system/system.h').read())
+          print(m.group(1))
+          ")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check if release exists
+        id: release_check
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" --repo "$GITHUB_REPOSITORY" &>/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish release
+        if: steps.release_check.outputs.exists == 'false' || inputs.force == true
+        run: |
+          if [ "${{ steps.release_check.outputs.exists }}" = "true" ]; then
+            gh release delete "v${{ steps.version.outputs.version }}" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "v${{ steps.version.outputs.version }}" \
+            "radpro-${{ steps.version.outputs.version }}.zip" \
+            --title "Rad Pro ${{ steps.version.outputs.version }}" \
+            --notes "Patched build of upstream [Rad Pro ${{ steps.version.outputs.version }}](https://github.com/Gissio/radpro/releases/tag/${{ steps.version.outputs.version }})."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
