@@ -4,7 +4,7 @@ set -euo pipefail
 cd /workspace
 
 echo "==> Regenerating platformio.ini"
-python3 radpro/tools/build-env.py
+(cd /workspace/radpro/tools && python3 build-env.py)
 
 shopt -s nullglob
 echo "==> Building patched devices"
