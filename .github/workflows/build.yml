@@ -10,6 +10,10 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: build-release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,46 +24,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/build-push-action@v6
-        with:
-          context: docker
-          load: true
-          tags: radpro-builder:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - uses: actions/cache@v4
-        with:
-          path: .cache/platformio
-          key: ${{ runner.os }}-pio-${{ hashFiles('radpro/tools/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pio-
-
-      - name: Apply patches
-        run: |
-          shopt -s nullglob
-          for device_dir in patches/*/; do
-            device=$(basename "$device_dir")
-            for patch in "patches/${device}"/*.patch; do
-              echo "Applying $patch"
-              git -C radpro apply "../${patch}"
-            done
-          done
-
-      - name: Build, sign, package
-        run: |
-          mkdir -p .cache/platformio
-          # --user prevents Docker from writing root-owned files into the workspace
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -v "$GITHUB_WORKSPACE:/workspace" \
-            -v "$GITHUB_WORKSPACE/.cache/platformio:/data/.platformio" \
-            radpro-builder:ci \
-            bash /workspace/scripts/build-inner.sh
 
       - name: Read firmware version
         id: version
@@ -82,11 +46,57 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - uses: docker/setup-buildx-action@v3
+        if: steps.release_check.outputs.exists == 'false' || inputs.force == true
+
+      - uses: docker/build-push-action@v6
+        if: steps.release_check.outputs.exists == 'false' || inputs.force == true
+        with:
+          context: docker
+          load: true
+          tags: radpro-builder:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: actions/cache@v4
+        if: steps.release_check.outputs.exists == 'false' || inputs.force == true
+        with:
+          path: .cache/platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('radpro/tools/requirements.txt', 'radpro/platform.io/platformio.ini', 'docker/Dockerfile') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-
+
+      - name: Apply patches
+        if: steps.release_check.outputs.exists == 'false' || inputs.force == true
+        run: |
+          shopt -s nullglob
+          for device_dir in patches/*/; do
+            device=$(basename "$device_dir")
+            for patch in "patches/${device}"/*.patch; do
+              echo "Applying $patch"
+              git -C radpro apply "../${patch}"
+            done
+          done
+
+      - name: Build, sign, package
+        if: steps.release_check.outputs.exists == 'false' || inputs.force == true
+        run: |
+          mkdir -p .cache/platformio
+          # --user prevents Docker from writing root-owned files into the workspace
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -v "$GITHUB_WORKSPACE/.cache/platformio:/data/.platformio" \
+            radpro-builder:ci \
+            bash /workspace/scripts/build-inner.sh
+
       - name: Publish release
         if: steps.release_check.outputs.exists == 'false' || inputs.force == true
         run: |
           if [ "${{ steps.release_check.outputs.exists }}" = "true" ]; then
-            gh release delete "v${{ steps.version.outputs.version }}" --repo "$GITHUB_REPOSITORY" --yes
+            gh release delete "v${{ steps.version.outputs.version }}" \
+              --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
           fi
           gh release create "v${{ steps.version.outputs.version }}" \
             "radpro-${{ steps.version.outputs.version }}.zip" \
