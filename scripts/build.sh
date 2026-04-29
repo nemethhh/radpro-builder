@@ -14,6 +14,7 @@ echo "==> Resetting submodule to clean state"
 git -C radpro reset --hard HEAD
 git -C radpro clean -fdx
 
+shopt -s nullglob
 echo "==> Applying patches"
 for device_dir in patches/*/; do
     device=$(basename "$device_dir")
@@ -26,8 +27,10 @@ done
 
 echo "==> Building, signing, packaging (in Docker)"
 mkdir -p "$PIO_CACHE"
+# --user prevents Docker from writing root-owned files into the workspace
 docker run --rm \
     --user "$(id -u):$(id -g)" \
+    -e HOME=/tmp \
     -v "$ROOT:/workspace" \
     -v "$PIO_CACHE:/data/.platformio" \
     "$IMAGE" \

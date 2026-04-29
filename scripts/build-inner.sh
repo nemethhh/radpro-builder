@@ -6,6 +6,7 @@ cd /workspace
 echo "==> Regenerating platformio.ini"
 python3 radpro/tools/build-env.py
 
+shopt -s nullglob
 echo "==> Building patched devices"
 for device_dir in patches/*/; do
     device=$(basename "$device_dir")
@@ -25,10 +26,10 @@ import re
 m = re.search(r'FIRMWARE_VERSION \"([^\"]+)\"', open('radpro/platform.io/src/system/system.h').read())
 print(m.group(1))
 ")
-cd firmware
+mkdir -p /workspace/firmware
+cd /workspace/firmware
 rm -f "../radpro-${version}.zip"
 zip -r "../radpro-${version}.zip" .
-cd /workspace
 
 echo ""
 echo "Done: radpro-${version}.zip"
