@@ -54,6 +54,6 @@ jobs:
           git add radpro
           git commit -m "chore: bump radpro to ${{ steps.check.outputs.latest }}"
           git push
-          gh workflow run build.yml
+          gh workflow run build.yml --ref main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

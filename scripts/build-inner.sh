@@ -27,6 +27,10 @@ m = re.search(r'FIRMWARE_VERSION \"([^\"]+)\"', open('radpro/platform.io/src/sys
 print(m.group(1))
 ")
 mkdir -p /workspace/firmware
+if [ -z "$(ls -A /workspace/firmware 2>/dev/null)" ]; then
+    echo "ERROR: firmware/ is empty — no binaries were produced" >&2
+    exit 1
+fi
 cd /workspace/firmware
 rm -f "../radpro-${version}.zip"
 zip -r "../radpro-${version}.zip" .
