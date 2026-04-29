@@ -1,0 +1,47 @@
+name: Check upstream
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Check for new upstream release
+        id: check
+        run: |
+          latest=$(gh api repos/Gissio/radpro/releases/latest --jq '.tag_name')
+          current=$(git -C radpro describe --tags --exact-match HEAD 2>/dev/null || echo "unknown")
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          if [ "$latest" != "$current" ]; then
+            echo "needs_update=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_update=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Bump submodule and trigger build
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git -C radpro fetch --tags
+          git -C radpro checkout ${{ steps.check.outputs.latest }}
+          git add radpro
+          git commit -m "chore: bump radpro to ${{ steps.check.outputs.latest }}"
+          git push
+          gh workflow run build.yml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
