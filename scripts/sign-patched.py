@@ -10,7 +10,10 @@ os.chdir(firmware_dir)
 with open(sign_py) as f:
     source = f.read()
 # Split on the module-level "# Sign firmware" comment to load only function defs
-defs_only = source.split("\n# Sign firmware\n")[0]
+parts = source.split("\n# Sign firmware\n")
+if len(parts) != 2:
+    raise RuntimeError(f"Expected exactly one '# Sign firmware' sentinel in {sign_py}, found {len(parts) - 1}")
+defs_only = parts[0]
 namespace = {"__file__": sign_py}
 exec(compile(defs_only, sign_py, "exec"), namespace)
 

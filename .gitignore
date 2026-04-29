@@ -2,3 +2,4 @@ docs/reference/
 firmware/
 radpro/platform.io/.pio/
 *.zip
+__pycache__/
