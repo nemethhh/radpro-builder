@@ -1,0 +1,12 @@
+diff --git a/tools/platformio.ini.base b/tools/platformio.ini.base
+index 14e6f75..48dd39b 100644
+--- a/tools/platformio.ini.base
++++ b/tools/platformio.ini.base
+@@ -114,6 +114,7 @@ build_flags =
+     -DVIBRATOR
+     -DPULSE_LED
+     -DALERT_LED
++    -DDATA_MODE
+     -DGAME
+ lib_ignore = libusb_stm32
+ 
