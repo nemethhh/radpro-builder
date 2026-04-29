@@ -5,12 +5,14 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 echo "==> Resetting submodule to clean state"
-git -C radpro checkout -- .
+git -C radpro reset --hard HEAD
+git -C radpro clean -fdx
 
 echo "==> Applying patches"
 for device_dir in patches/*/; do
     device=$(basename "$device_dir")
-    for patch in $(ls "patches/${device}"/*.patch | sort); do
+    for patch in "patches/${device}"/*.patch; do
+        [[ -e "$patch" ]] || continue
         echo "  $patch"
         git -C radpro apply "../${patch}"
     done
@@ -34,11 +36,12 @@ python3 scripts/sign-patched.py
 
 echo "==> Packaging"
 version=$(python3 -c "
-import re, sys
+import re
 m = re.search(r'FIRMWARE_VERSION \"([^\"]+)\"', open('radpro/platform.io/src/system/system.h').read())
 print(m.group(1))
 ")
 cd firmware
+rm -f "../radpro-${version}.zip"
 zip -r "../radpro-${version}.zip" .
 cd ..
 
