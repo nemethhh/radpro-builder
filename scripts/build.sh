@@ -8,7 +8,7 @@ IMAGE="radpro-builder:local"
 PIO_CACHE="${HOME}/.cache/radpro-builder-pio"
 
 echo "==> Building Docker image"
-docker build -t "$IMAGE" docker/
+docker buildx build -t "$IMAGE" --load docker/
 
 echo "==> Resetting submodule to clean state"
 git -C radpro reset --hard HEAD
