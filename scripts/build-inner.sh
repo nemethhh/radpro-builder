@@ -10,7 +10,7 @@ shopt -s nullglob
 echo "==> Building patched devices"
 for device_dir in patches/*/; do
     device=$(basename "$device_dir")
-    envs=$(grep "^\[env:${device}-" radpro/platform.io/platformio.ini | sed 's/\[env://;s/\]//')
+    envs=$(grep "^\[env:${device}-" radpro/platform.io/platformio.ini | sed 's/\[env://;s/\]//' || true)
     for env in $envs; do
         echo "  Building $env"
         pio run -d radpro/platform.io -e "$env"

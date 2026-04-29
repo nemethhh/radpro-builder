@@ -19,7 +19,6 @@ echo "==> Applying patches"
 for device_dir in patches/*/; do
     device=$(basename "$device_dir")
     for patch in "patches/${device}"/*.patch; do
-        [[ -e "$patch" ]] || continue
         echo "  $patch"
         git -C radpro apply "../${patch}"
     done
