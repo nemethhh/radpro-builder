@@ -45,11 +45,12 @@ jobs:
           git -C radpro checkout ${{ steps.check.outputs.latest }}
           shopt -s nullglob
           for patch in patches/*/*.patch; do
-            git -C radpro apply --check "../${patch}" || {
+            git -C radpro apply "../${patch}" || {
               echo "PATCH FAILED: ${patch} does not apply on ${{ steps.check.outputs.latest }}"
               exit 1
             }
           done
+          git -C radpro checkout -- .
           git add radpro
           git commit -m "chore: bump radpro to ${{ steps.check.outputs.latest }}"
           git push
